@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:learning_zone/admin_theme.dart';
 import 'manage_quiz_questions.dart';
 
-class ManageQuizzes extends StatelessWidget {
-  const ManageQuizzes({super.key});
+class ManageQuizzes extends StatefulWidget {
+  const ManageQuizzes({super.key, this.embedded = false});
 
-  static const Color primaryColor = Color(0xFF006400);
+  final bool embedded;
+
+  @override
+  State<ManageQuizzes> createState() => _ManageQuizzesState();
+}
+
+class _ManageQuizzesState extends State<ManageQuizzes> {
+  static const Color primaryColor = AdminPalette.primary;
+  String _searchQuery = '';
 
   // Open Quiz Questions Screen
   void openQuizQuestions(
@@ -202,191 +211,246 @@ class ManageQuizzes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F8F2),
-
-      appBar: AppBar(
-        title: const Text(
-          'Manage Quizzes',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: primaryColor,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('quizzes')
-            .snapshots(),
-
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('Error: ${snapshot.error}'),
-            );
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-
-          final quizzes = snapshot.data?.docs ?? [];
-
-          if (quizzes.isEmpty) {
-            return const Center(
-              child: Text(
-                'No quizzes found. Add your first quiz!',
-                style: TextStyle(fontSize: 16),
-              ),
-            );
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: quizzes.length,
-
-            itemBuilder: (context, index) {
-              final doc = quizzes[index];
-              final data = doc.data();
-
-              final title = data['title'] ?? 'Untitled Quiz';
-              final description =
-                  data['description'] ?? 'No description';
-              final totalQuestions = data['totalQuestions'] ?? 0;
-              final isActive = data['isActive'] == true;
-
-              return Card(
-                elevation: 3,
-                margin: const EdgeInsets.only(bottom: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
+      backgroundColor: AdminPalette.background,
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: const Text('Manage Quizzes'),
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+            ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
+            child: TextField(
+              onChanged: (value) =>
+                  setState(() => _searchQuery = value.trim().toLowerCase()),
+              decoration: InputDecoration(
+                hintText: 'Search quizzes',
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AdminPalette.border),
                 ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AdminPalette.border),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream:
+                  FirebaseFirestore.instance.collection('quizzes').snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text('Unable to load quizzes: ${snapshot.error}'),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: primaryColor),
+                  );
+                }
 
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
+                final quizzes = snapshot.data!.docs.where((doc) {
+                  final data = doc.data();
+                  final title = (data['title'] ?? '').toString().toLowerCase();
+                  final description =
+                      (data['description'] ?? '').toString().toLowerCase();
+                  return title.contains(_searchQuery) ||
+                      description.contains(_searchQuery);
+                }).toList();
 
-                  child: Column(
-                    children: [
-                      ListTile(
-                        onTap: () {
-                          openQuizQuestions(context, doc);
-                        },
+                if (quizzes.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _searchQuery.isEmpty
+                            ? 'No quizzes yet. Add your first quiz.'
+                            : 'No quizzes match your search.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AdminPalette.muted),
+                      ),
+                    ),
+                  );
+                }
 
-                        leading: CircleAvatar(
-                          backgroundColor: const Color(0xFFE0F2E1),
-                          child: Icon(
-                            Icons.quiz,
-                            color: primaryColor,
-                          ),
-                        ),
+                return GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 100),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 560,
+                    mainAxisExtent: 270,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                  ),
+                  itemCount: quizzes.length,
+                  itemBuilder: (context, index) {
+                    final doc = quizzes[index];
+                    final data = doc.data();
+                    final title = data['title']?.toString() ?? 'Untitled Quiz';
+                    final description =
+                        data['description']?.toString() ?? 'No description';
+                    final totalQuestions =
+                        (data['totalQuestions'] as num?)?.toInt() ?? 0;
+                    final isActive = data['isActive'] == true;
+                    final statusColor =
+                        isActive ? AdminPalette.accent : AdminPalette.muted;
 
-                        title: Text(
-                          title.toString(),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 17,
-                          ),
-                        ),
-
-                        subtitle: Column(
+                    return Card(
+                      margin: EdgeInsets.zero,
+                      elevation: 0,
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: const BorderSide(color: AdminPalette.border),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(description.toString()),
-                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: AdminPalette.paleGreen,
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  child: const Icon(
+                                    Icons.quiz_rounded,
+                                    color: primaryColor,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AdminPalette.text,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: statusColor.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    isActive ? 'Active' : 'Inactive',
+                                    style: TextStyle(
+                                      color: statusColor,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
                             Text(
-                              'Total Questions: $totalQuestions',
+                              description,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: primaryColor,
-                                fontWeight: FontWeight.w600,
+                                color: AdminPalette.muted,
+                                height: 1.4,
                               ),
                             ),
-                            const SizedBox(height: 5),
-                            TextButton(
-                              onPressed: () {
-                                openQuizQuestions(context, doc);
-                              },
-                              style: TextButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                alignment: Alignment.centerLeft,
-                              ),
-                              child: const Text(
-                                'Tap here to manage questions',
-                                style: TextStyle(fontSize: 12),
-                              ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.format_list_numbered_rounded,
+                                  size: 17,
+                                  color: AdminPalette.primaryLight,
+                                ),
+                                const SizedBox(width: 7),
+                                Text(
+                                  '$totalQuestions questions',
+                                  style: const TextStyle(
+                                    color: AdminPalette.text,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Switch(
+                                  value: isActive,
+                                  activeThumbColor: AdminPalette.accent,
+                                  onChanged: (value) =>
+                                      toggleQuiz(context, doc, value),
+                                ),
+                              ],
+                            ),
+                            const Spacer(),
+                            const Divider(height: 1),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextButton.icon(
+                                    onPressed: () =>
+                                        openQuizQuestions(context, doc),
+                                    icon: const Icon(
+                                      Icons.help_outline_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Questions'),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: AdminPalette.primary,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Edit quiz',
+                                  onPressed: () => editQuiz(context, doc),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    color: AdminPalette.primary,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Delete quiz',
+                                  onPressed: () => deleteQuiz(context, doc),
+                                  icon: Icon(
+                                    Icons.delete_outline_rounded,
+                                    color: Colors.red.shade600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-
-                        trailing: const Icon(
-                          Icons.arrow_forward_ios,
-                          size: 16,
-                        ),
                       ),
-
-                      const Divider(),
-
-                      Row(
-                        children: [
-                          const Text(
-                            'Active',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-
-                          Switch(
-                            value: isActive,
-                            activeThumbColor: primaryColor,
-                            onChanged: (value) {
-                              toggleQuiz(context, doc, value);
-                            },
-                          ),
-
-                          const Spacer(),
-
-                          IconButton(
-                            onPressed: () {
-                              editQuiz(context, doc);
-                            },
-                            icon: const Icon(
-                              Icons.edit,
-                              color: primaryColor,
-                            ),
-                          ),
-
-                          IconButton(
-                            onPressed: () {
-                              deleteQuiz(context, doc);
-                            },
-                            icon: const Icon(
-                              Icons.delete,
-                              color: Colors.red,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
-
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          addQuiz(context);
-        },
+        onPressed: () => addQuiz(context),
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: const Text('Add Quiz'),
       ),
     );
@@ -426,8 +490,7 @@ class _QuizFormDialogState extends State<QuizFormDialog> {
     super.initState();
 
     titleController = TextEditingController(text: widget.title);
-    descriptionController =
-        TextEditingController(text: widget.description);
+    descriptionController = TextEditingController(text: widget.description);
     questionsController = TextEditingController(
       text: widget.totalQuestions.toString(),
     );
@@ -461,10 +524,8 @@ class _QuizFormDialogState extends State<QuizFormDialog> {
       title: Text(
         widget.isEdit ? 'Edit Quiz' : 'Add New Quiz',
       ),
-
       content: Form(
         key: formKey,
-
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -482,9 +543,7 @@ class _QuizFormDialogState extends State<QuizFormDialog> {
                   return null;
                 },
               ),
-
               const SizedBox(height: 12),
-
               TextFormField(
                 controller: descriptionController,
                 decoration: const InputDecoration(
@@ -493,9 +552,7 @@ class _QuizFormDialogState extends State<QuizFormDialog> {
                 ),
                 maxLines: 3,
               ),
-
               const SizedBox(height: 12),
-
               TextFormField(
                 controller: questionsController,
                 keyboardType: TextInputType.number,
@@ -517,7 +574,6 @@ class _QuizFormDialogState extends State<QuizFormDialog> {
           ),
         ),
       ),
-
       actions: [
         TextButton(
           onPressed: () {
@@ -525,7 +581,6 @@ class _QuizFormDialogState extends State<QuizFormDialog> {
           },
           child: const Text('Cancel'),
         ),
-
         ElevatedButton(
           onPressed: saveQuiz,
           style: ElevatedButton.styleFrom(

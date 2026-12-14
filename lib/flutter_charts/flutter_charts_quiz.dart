@@ -197,12 +197,17 @@ class _FlutterChartFinalQuizState extends State<FlutterChartFinalQuiz> {
       'explanation': 'Flutter provides ways to convert widgets to images using RepaintBoundary for export functionality.'
     },
   ];
+
 Future<void> _saveQuizResult() async {
   try {
+    debugPrint('SAVE FUNCTION CALLED');
+
     final user = FirebaseAuth.instance.currentUser;
 
+    debugPrint('CURRENT USER: ${user?.uid}');
+
     if (user == null) {
-      debugPrint('User is not logged in');
+      debugPrint('USER NOT LOGGED IN');
       return;
     }
 
@@ -213,31 +218,31 @@ Future<void> _saveQuizResult() async {
       'quizTitle': 'Flutter Charts',
       'score': _score,
       'studentId': user.uid,
-      'studentName': user.displayName ?? user.email ?? 'Student',
+      'studentName':
+          user.displayName ?? user.email ?? 'Student',
       'timestamp': FieldValue.serverTimestamp(),
       'total': _quizQuestions.length,
     });
 
-    debugPrint('Flutter quiz result saved successfully');
+    debugPrint('Flutter Charts result saved successfully!');
   } catch (e) {
-    debugPrint('Error saving Flutter quiz result: $e');
+    debugPrint('FIREBASE SAVE ERROR: $e');
   }
 }
-  void _answerQuestion(int selectedOption) {
-    setState(() {
-      _userAnswers[_currentQuestionIndex] = selectedOption == _quizQuestions[_currentQuestionIndex]['correctAnswer'];
 
-      if (selectedOption == _quizQuestions[_currentQuestionIndex]['correctAnswer']) {
-        _score++;
-      }
+void _answerQuestion(int selectedOption) {
+  if (_userAnswers[_currentQuestionIndex] != null) return;
 
-      if (_currentQuestionIndex < _quizQuestions.length - 1) {
-        _currentQuestionIndex++;
-      } else {
-        _quizCompleted = true;
-      }
-    });
-  }
+  setState(() {
+    _userAnswers[_currentQuestionIndex] =
+        selectedOption ==
+        _quizQuestions[_currentQuestionIndex]['correctAnswer'];
+
+    if (_userAnswers[_currentQuestionIndex] == true) {
+      _score++;
+    }
+  });
+}
 
   void _previousQuestion() {
     if (_currentQuestionIndex > 0) {

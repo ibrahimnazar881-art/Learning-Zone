@@ -575,7 +575,7 @@ class _QuestionFormDialogState
               }),
 
               DropdownButtonFormField<String>(
-                value: validAnswers.contains(selectedAnswer)
+                initialValue: validAnswers.contains(selectedAnswer)
                     ? selectedAnswer
                     : null,
                 isExpanded: true,

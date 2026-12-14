@@ -4,7 +4,6 @@ import 'python_easy.dart';
 import 'python_medium.dart';
 import 'python_hard.dart';
 import 'python_quiz.dart';
-import 'package:learning_zone/student_dashboard.dart';
 
 class PythonCourse extends StatelessWidget {
   const PythonCourse({super.key});
@@ -15,7 +14,7 @@ class PythonCourse extends StatelessWidget {
     BuildContext context,
     String title,
     String subtitle,
-    IconData icon,
+    String imagePath,
     Widget page,
   ) {
     return InkWell(
@@ -47,10 +46,12 @@ class PythonCourse extends StatelessWidget {
               CircleAvatar(
                 radius: 30,
                 backgroundColor: Colors.white,
-                child: Icon(
-                  icon,
-                  color: primaryColor,
-                  size: 30,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Image.asset(
+                    imagePath,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -97,12 +98,7 @@ class PythonCourse extends StatelessWidget {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const StudentDashboard(),
-              ),
-            );
+            Navigator.pop(context);
           },
         ),
       ),
@@ -114,28 +110,28 @@ class PythonCourse extends StatelessWidget {
               context,
               'Stage 1',
               'Easy',
-              Icons.looks_one,
+              'assets/images/python_easy.png',
               const PythonEasy(),
             ),
             stageCard(
               context,
               'Stage 2',
               'Medium',
-              Icons.looks_two,
+              'assets/images/python_medium.png',
               const PythonMedium(),
             ),
             stageCard(
               context,
               'Stage 3',
               'Hard',
-              Icons.looks_3,
+              'assets/images/python_hard.png',
               const PythonHard(),
             ),
             stageCard(
               context,
               'Final Quiz',
               'Test Your Knowledge',
-              Icons.quiz,
+              'assets/images/python_quiz.png',
               const PythonFinalQuiz(),
             ),
           ],

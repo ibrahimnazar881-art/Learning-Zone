@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class StateManagementFinalQuiz extends StatefulWidget {
@@ -196,21 +198,50 @@ class _StateManagementFinalQuizState extends State<StateManagementFinalQuiz> {
     },
   ];
 
-  void _answerQuestion(int selectedOption) {
-    setState(() {
-      _userAnswers[_currentQuestionIndex] = selectedOption == _quizQuestions[_currentQuestionIndex]['correctAnswer'];
+Future<void> _saveQuizResult() async {
+  try {
+    final user = FirebaseAuth.instance.currentUser;
 
-      if (selectedOption == _quizQuestions[_currentQuestionIndex]['correctAnswer']) {
-        _score++;
-      }
+    if (user == null) {
+      debugPrint('USER NOT LOGGED IN');
+      return;
+    }
 
-      if (_currentQuestionIndex < _quizQuestions.length - 1) {
-        _currentQuestionIndex++;
-      } else {
-        _quizCompleted = true;
-      }
+    await FirebaseFirestore.instance
+        .collection('student_results')
+        .add({
+      'quizId': 'state_management_final',
+      'quizTitle': 'State Management',
+      'score': _score,
+      'studentId': user.uid,
+      'studentName': user.displayName ?? user.email ?? 'Student',
+      'timestamp': FieldValue.serverTimestamp(),
+      'total': _quizQuestions.length,
     });
+
+    debugPrint('State Management result saved successfully!');
+  } catch (e) {
+    debugPrint('Error saving State Management result: $e');
   }
+}
+
+void _answerQuestion(int selectedOption) {
+  if (_userAnswers[_currentQuestionIndex] != null) {
+    return;
+  }
+
+  bool isCorrect = selectedOption ==
+      _quizQuestions[_currentQuestionIndex]['correctAnswer'];
+
+  setState(() {
+    _userAnswers[_currentQuestionIndex] = isCorrect;
+
+    if (isCorrect) {
+      _score++;
+    }
+  });
+}
+
 
   void _previousQuestion() {
     if (_currentQuestionIndex > 0) {
@@ -456,10 +487,11 @@ class _StateManagementFinalQuizState extends State<StateManagementFinalQuiz> {
                     _currentQuestionIndex++;
                   });
                 } else {
-                  setState(() {
-                    _quizCompleted = true;
-                  });
-                }
+                setState(() {
+               _quizCompleted = true;
+               });
+                _saveQuizResult();
+              }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
@@ -573,11 +605,16 @@ class _StateManagementFinalQuizState extends State<StateManagementFinalQuiz> {
   }
 
   Widget _buildOptionButton(int index, Map<String, dynamic> question) {
-    final isSelected = _userAnswers[_currentQuestionIndex] != null &&
-        index == question['correctAnswer'];
-    final isWrong = _userAnswers[_currentQuestionIndex] == false &&
-        _userAnswers[_currentQuestionIndex] != null &&
-        index != question['correctAnswer'];
+    
+final selectedAnswer = _userAnswers[_currentQuestionIndex];
+
+final isSelected = selectedAnswer != null &&
+    index == question['correctAnswer'];
+
+final isWrong = selectedAnswer != null &&
+    index != question['correctAnswer'] &&
+    selectedAnswer == false;
+
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12.0),

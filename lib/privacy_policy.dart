@@ -1,6 +1,25 @@
 import 'package:flutter/material.dart';
-import 'profile_page.dart';
-import 'navigation.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+Future<void> _launchContactUri(BuildContext context, Uri uri) async {
+  try {
+    final launched = await launchUrl(uri);
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No app is available to open this link.')),
+      );
+    }
+  } on PlatformException catch (error) {
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Unable to open contact link: ${error.message}'),
+      ),
+    );
+  }
+}
 
 class PrivacyPolicyPage extends StatelessWidget {
   const PrivacyPolicyPage({super.key});
@@ -16,10 +35,7 @@ class PrivacyPolicyPage extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.arrow_back, color: Colors.white),
               onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (context) => Navigation()),
-                );
+                Navigator.pop(context);
               },
             ),
             const CircleAvatar(
@@ -40,10 +56,7 @@ class PrivacyPolicyPage extends StatelessWidget {
         actions: [
           InkWell(
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => Profile()),
-              );
+              Navigator.pop(context);
             },
             child: const Padding(
               padding: EdgeInsets.only(right: 8.0),
@@ -156,7 +169,7 @@ class PrivacyPolicyPage extends StatelessWidget {
               color: Colors.grey[100],
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -175,32 +188,56 @@ class PrivacyPolicyPage extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Icon(Icons.email, color: Colors.green),
-                        SizedBox(width: 8),
-                        Text(
-                          'asadullahswati55@gmail.com',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.green,
-                          ),
+                    InkWell(
+                      onTap: () => _launchContactUri(
+                        context,
+                        Uri.parse('mailto:ammarejaz599@gmail.com'),
+                      ),
+                      borderRadius: BorderRadius.circular(4),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Icon(Icons.email, color: Colors.green),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'ammarejaz599@gmail.com',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.green,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                    SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Icon(Icons.phone, color: Colors.green),
-                        SizedBox(width: 8),
-                        Text(
-                          '03495335011',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.green,
-                          ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      onTap: () => _launchContactUri(
+                        context,
+                        Uri.parse('tel:03191728891'),
+                      ),
+                      borderRadius: BorderRadius.circular(4),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Icon(Icons.phone, color: Colors.green),
+                            SizedBox(width: 8),
+                            Text(
+                              '03191728891',
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Colors.green,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),

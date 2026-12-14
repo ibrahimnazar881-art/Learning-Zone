@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:learning_zone/quiz/quiz_result.dart';
 import 'package:learning_zone/model_class/question_class.dart';
-import 'package:learning_zone/navigation.dart';
 
 class QuizPage extends StatefulWidget {
   final String quizId;
@@ -98,6 +97,7 @@ class _QuizPageState extends State<QuizPage> {
     }
   }
 
+
 Future<void> goToResultPage() async {
   if (isSubmitting) return;
 
@@ -125,9 +125,7 @@ Future<void> goToResultPage() async {
   }
 
   try {
-    await FirebaseFirestore.instance
-        .collection('student_results')
-        .add({
+    final resultData = {
       'studentId': user.uid,
       'studentName':
           user.displayName ?? user.email ?? 'Unknown Student',
@@ -135,8 +133,15 @@ Future<void> goToResultPage() async {
       'quizTitle': widget.quizTitle,
       'score': score,
       'total': questions.length,
+      'percentage': (score / questions.length * 100).round(),
       'timestamp': FieldValue.serverTimestamp(),
-    });
+    };
+
+    await FirebaseFirestore.instance
+        .collection('student_results')
+        .add(resultData);
+
+    debugPrint('QUIZ RESULT SAVED SUCCESSFULLY');
 
     if (!mounted) return;
 
@@ -150,6 +155,8 @@ Future<void> goToResultPage() async {
       ),
     );
   } catch (e) {
+    debugPrint('FIRESTORE SAVE ERROR: $e');
+
     if (!mounted) return;
 
     setState(() {
@@ -161,6 +168,7 @@ Future<void> goToResultPage() async {
     );
   }
 }
+
   Future<void> confirmFinish() async {
     final unanswered =
         selectedAnswers.where((answer) => answer == -1).length;
@@ -195,10 +203,7 @@ Future<void> goToResultPage() async {
   }
 
   void goBackToHome() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => Navigation()),
-    );
+    Navigator.pop(context);
   }
 
   @override
@@ -313,47 +318,120 @@ Future<void> goToResultPage() async {
                           ),
                           const SizedBox(height: 20),
                           Expanded(
-                            child: RadioGroup<int>(
-                              groupValue: selectedAnswers[currentIndex],
-                              onChanged: (value) {
-                                if (value == null) return;
-                                setState(() {
-                                  selectedAnswers[currentIndex] = value;
-                                });
-                              },
-                              child: ListView.builder(
-                                itemCount:
-                                    questions[currentIndex].options.length,
-                                itemBuilder: (context, index) {
-                                  final option =
-                                      questions[currentIndex].options[index];
-                                  final isSelected =
-                                      selectedAnswers[currentIndex] == index;
+                            child: ListView.builder(
+                              itemCount:
+                                  questions[currentIndex].options.length,
+                              itemBuilder: (context, index) {
+                                final question = questions[currentIndex];
+                                final selectedAnswer =
+                                    selectedAnswers[currentIndex];
+                                final hasAnswered = selectedAnswer != -1;
+                                final isSelected = selectedAnswer == index;
+                                final isCorrectOption =
+                                    index == question.correctIndex;
+                                final isWrongSelected =
+                                    hasAnswered &&
+                                    isSelected &&
+                                    !isCorrectOption;
 
-                                  return Card(
-                                    elevation: 2,
-                                    margin: const EdgeInsets.only(bottom: 12),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                      side: BorderSide(
-                                        color: isSelected
-                                            ? primaryColor
-                                            : Colors.transparent,
-                                        width: 1.5,
+                                // Answer select karne ke baad sahi option green,
+                                // aur ghalat selected option red ho jayega.
+                                final Color cardColor = !hasAnswered
+                                    ? Colors.white
+                                    : isCorrectOption
+                                        ? Colors.green.shade100
+                                        : isWrongSelected
+                                            ? Colors.red.shade100
+                                            : Colors.white;
+
+                                final Color borderColor = !hasAnswered
+                                    ? (isSelected
+                                        ? primaryColor
+                                        : Colors.grey.shade300)
+                                    : isCorrectOption
+                                        ? Colors.green
+                                        : isWrongSelected
+                                            ? Colors.red
+                                            : Colors.grey.shade300;
+
+                                final Color textColor = !hasAnswered
+                                    ? Colors.black87
+                                    : isCorrectOption
+                                        ? Colors.green.shade900
+                                        : isWrongSelected
+                                            ? Colors.red.shade900
+                                            : Colors.black87;
+
+                                return Card(
+                                  color: cardColor,
+                                  elevation: 1,
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: BorderSide(
+                                      color: borderColor,
+                                      width: 1.6,
+                                    ),
+                                  ),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: isSubmitting
+                                        ? null
+                                        : () {
+                                            setState(() {
+                                              selectedAnswers[currentIndex] =
+                                                  index;
+                                            });
+                                          },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 16,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            !hasAnswered
+                                                ? (isSelected
+                                                    ? Icons.radio_button_checked
+                                                    : Icons.radio_button_off)
+                                                : isCorrectOption
+                                                    ? Icons.check_circle
+                                                    : isWrongSelected
+                                                        ? Icons.cancel
+                                                        : Icons.radio_button_off,
+                                            color: !hasAnswered
+                                                ? (isSelected
+                                                    ? primaryColor
+                                                    : Colors.grey)
+                                                : isCorrectOption
+                                                    ? Colors.green
+                                                    : isWrongSelected
+                                                        ? Colors.red
+                                                        : Colors.grey,
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              question.options[index],
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                color: textColor,
+                                                fontWeight:
+                                                    isSelected ||
+                                                            (hasAnswered &&
+                                                                isCorrectOption)
+                                                        ? FontWeight.w600
+                                                        : FontWeight.normal,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    child: RadioListTile<int>(
-                                      value: index,
-                                      activeColor: primaryColor,
-                                      title: Text(
-                                        option,
-                                        style:
-                                            const TextStyle(fontSize: 16),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                           const SizedBox(height: 15),
@@ -379,15 +457,26 @@ Future<void> goToResultPage() async {
                               ],
                               Expanded(
                                 child: ElevatedButton(
-                                  onPressed: () {
-                                    if (currentIndex < questions.length - 1) {
-                                      setState(() {
-                                        currentIndex++;
-                                      });
-                                    } else {
-                                      confirmFinish();
-                                    }
-                                  },
+
+onPressed: isSubmitting ? null : () {
+  if (selectedAnswers[currentIndex] == -1) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Please select an answer first!'),
+      ),
+    );
+    return;
+  }
+
+  if (currentIndex < questions.length - 1) {
+    setState(() {
+      currentIndex++;
+    });
+  } else {
+    confirmFinish();
+  }
+},
+
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: primaryColor,
                                     foregroundColor: Colors.white,

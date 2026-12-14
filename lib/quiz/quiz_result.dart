@@ -1,7 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:learning_zone/navigation.dart';
-
-import '../home_page.dart';
 
 class ResultPage extends StatelessWidget {
   final int score;
@@ -19,12 +16,7 @@ class ResultPage extends StatelessWidget {
           children: [
             IconButton(
               icon: const Icon(Icons.arrow_back, color: Colors.white),
-              onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (context) => Navigation()),
-                );
-              },
+              onPressed: () => Navigator.pop(context),
             ),
             const CircleAvatar(
               radius: 20,
@@ -73,9 +65,7 @@ class ResultPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context)=>HomePage())); // returns to quiz/home
-                  },
+                  onPressed: () => Navigator.pop(context),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,

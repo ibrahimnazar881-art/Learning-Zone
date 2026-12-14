@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class DartFinalQuiz extends StatefulWidget {
   const DartFinalQuiz({super.key});
@@ -11,7 +13,9 @@ class _DartFinalQuizState extends State<DartFinalQuiz> {
   int _currentQuestionIndex = 0;
   int _score = 0;
   List<bool?> _userAnswers = List.filled(15, null);
+  List<int?> _selectedAnswers = List.filled(15, null);
   bool _quizCompleted = false;
+  bool _resultSaved = false;
 
   final List<Map<String, dynamic>> _quizQuestions = [
     {
@@ -196,21 +200,31 @@ class _DartFinalQuizState extends State<DartFinalQuiz> {
     },
   ];
 
-  void _answerQuestion(int selectedOption) {
-    setState(() {
-      _userAnswers[_currentQuestionIndex] = selectedOption == _quizQuestions[_currentQuestionIndex]['correctAnswer'];
 
-      if (selectedOption == _quizQuestions[_currentQuestionIndex]['correctAnswer']) {
-        _score++;
-      }
+void _answerQuestion(int selectedOption) {
+  final index = _currentQuestionIndex;
+  final correctAnswer =
+      _quizQuestions[index]['correctAnswer'] as int;
 
-      if (_currentQuestionIndex < _quizQuestions.length - 1) {
-        _currentQuestionIndex++;
-      } else {
-        _quizCompleted = true;
-      }
-    });
-  }
+  setState(() {
+    // Purana correct answer tha to score kam karein
+    if (_selectedAnswers[index] != null &&
+        _selectedAnswers[index] == correctAnswer) {
+      _score--;
+    }
+
+    _selectedAnswers[index] = selectedOption;
+
+    final isCorrect = selectedOption == correctAnswer;
+    _userAnswers[index] = isCorrect;
+
+    if (isCorrect) {
+      _score++;
+    }
+  });
+}
+
+
 
   void _previousQuestion() {
     if (_currentQuestionIndex > 0) {
@@ -220,15 +234,73 @@ class _DartFinalQuizState extends State<DartFinalQuiz> {
     }
   }
 
-  void _resetQuiz() {
-    setState(() {
-      _currentQuestionIndex = 0;
-      _score = 0;
-      _userAnswers = List.filled(_quizQuestions.length, null);
-      _quizCompleted = false;
-    });
+Future<void> _saveQuizResult() async {
+  if (_resultSaved) return;
+
+  final user = FirebaseAuth.instance.currentUser;
+
+  if (user == null) {
+    debugPrint('ERROR: User is not logged in!');
+    return;
   }
 
+  try {
+    final total = _quizQuestions.length;
+
+    final percentage =
+        (_score / total * 100).round();
+
+    final result = await FirebaseFirestore.instance
+        .collection('student_results')
+        .add({
+      'studentId': user.uid,
+      'quizName': 'Dart Final Quiz',
+      'courseName': 'Dart',
+      'score': _score,
+      'total': total,
+      'correctAnswers': _score,
+      'wrongAnswers': total - _score,
+      'percentage': percentage,
+      'completedAt': FieldValue.serverTimestamp(),
+    });
+
+    _resultSaved = true;
+
+    debugPrint('SUCCESS: Dart Quiz Saved!');
+    debugPrint('Document ID: ${result.id}');
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Quiz result saved successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  } on FirebaseException catch (e) {
+    debugPrint('FIREBASE ERROR CODE: ${e.code}');
+    debugPrint('FIREBASE ERROR MESSAGE: ${e.message}');
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Save failed: ${e.code}')),
+      );
+    }
+  } catch (e) {
+    debugPrint('OTHER ERROR: $e');
+  }
+}
+
+void _resetQuiz() {
+  setState(() {
+    _currentQuestionIndex = 0;
+    _score = 0;
+    _userAnswers = List.filled(_quizQuestions.length, null);
+    _selectedAnswers = List.filled(_quizQuestions.length, null);
+    _quizCompleted = false;
+    _resultSaved = false;
+  });
+}
   Color _getDifficultyColor(String difficulty) {
     switch (difficulty) {
       case 'Easy':
@@ -438,31 +510,29 @@ class _DartFinalQuizState extends State<DartFinalQuiz> {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                if (_userAnswers[_currentQuestionIndex] == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text('Please select an answer before proceeding!'),
-                      backgroundColor: Colors.orange[800],
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  );
-                  return;
-                }
+onPressed: () async {
+  if (_selectedAnswers[_currentQuestionIndex] == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Please select an answer first!'),
+      ),
+    );
+    return;
+  }
 
-                if (_currentQuestionIndex < _quizQuestions.length - 1) {
-                  setState(() {
-                    _currentQuestionIndex++;
-                  });
-                } else {
-                  setState(() {
-                    _quizCompleted = true;
-                  });
-                }
-              },
+  if (_currentQuestionIndex < _quizQuestions.length - 1) {
+    setState(() {
+      _currentQuestionIndex++;
+    });
+  } else {
+    setState(() {
+      _quizCompleted = true;
+    });
+
+    await _saveQuizResult();
+  }
+},
+
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: const Color(0xFF006400),
@@ -574,23 +644,29 @@ class _DartFinalQuizState extends State<DartFinalQuiz> {
     );
   }
 
-  Widget _buildOptionButton(int index, Map<String, dynamic> question) {
-    final isSelected = _userAnswers[_currentQuestionIndex] != null &&
-        index == question['correctAnswer'];
-    final isWrong = _userAnswers[_currentQuestionIndex] == false &&
-        _userAnswers[_currentQuestionIndex] != null &&
-        index != question['correctAnswer'];
+ Widget _buildOptionButton(int index, Map<String, dynamic> question) {
+  final selectedOption = _selectedAnswers[_currentQuestionIndex];
+  final correctAnswer = question['correctAnswer'] as int;
+
+  final isCorrectOption = index == correctAnswer;
+  final isWrongSelected =
+      selectedOption == index && index != correctAnswer;
+
+  final isSelected = selectedOption != null && isCorrectOption;
+  final isWrong = isWrongSelected;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12.0),
       child: ElevatedButton(
         onPressed: () => _answerQuestion(index),
         style: ElevatedButton.styleFrom(
-          backgroundColor: isSelected
-              ? Colors.green.withValues(alpha: 0.9)
-              : isWrong
-              ? Colors.red.withValues(alpha: 0.8)
-              : Colors.white,
+       backgroundColor: selectedOption == null
+    ? Colors.white
+    : isCorrectOption
+        ? Colors.green
+        : isWrongSelected
+            ? Colors.red
+            : Colors.white,
           foregroundColor: isSelected || isWrong
               ? Colors.white
               : const Color(0xFF006400), // Ye color text ka hai

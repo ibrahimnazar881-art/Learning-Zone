@@ -49,28 +49,34 @@ class _SignUpState extends State<SignUp> {
       });
 
       try {
-        // Firebase Authentication sign-up
-final userCredential =
-    await FirebaseAuth.instance.createUserWithEmailAndPassword(
-  email: emailController.text.trim(),
-  password: passwordController.text,
-);
+        final fullName = nameController.text.trim().replaceAll(
+              RegExp(r'\s+'),
+              ' ',
+            );
+        final userCredential =
+            await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: emailController.text.trim(),
+          password: passwordController.text,
+        );
 
-// Get newly created user
-final user = userCredential.user;
+        final user = userCredential.user;
+        if (user == null) {
+          throw StateError('Account was created without a user profile.');
+        }
 
-// Save student information in Firestore
-if (user != null) {
-  await FirebaseFirestore.instance
-      .collection('users')
-      .doc(user.uid)
-      .set({
-    'uid': user.uid,
-    'name': nameController.text.trim(),
-    'email': emailController.text.trim(),
-    'role': 'student',
-  });
-}
+        await user.updateDisplayName(fullName);
+        await user.reload();
+
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .set({
+          'uid': user.uid,
+          'name': fullName,
+          'email': emailController.text.trim(),
+          'role': 'student',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
 
         if (!mounted) return;
 
@@ -258,7 +264,7 @@ if (user != null) {
                                 TextFormField(
                                   controller: nameController,
                                   decoration: InputDecoration(
-                                    labelText: 'Enter your name',
+                                    labelText: 'Full name',
                                     border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(15),
                                       borderSide: BorderSide(color: Colors.green.shade800),

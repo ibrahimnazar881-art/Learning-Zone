@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:learning_zone/student_dashboard.dart';
+import 'package:learning_zone/navigation.dart';
 import 'package:learning_zone/admin_dashboard.dart';
+import 'package:learning_zone/student_profile_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:learning_zone/intro_splash_screen.dart';
 import 'package:learning_zone/signup_page.dart';
 
 class Login extends StatefulWidget {
@@ -57,7 +57,27 @@ void _signIn() async {
 
     if (!mounted) return;
 
-    final role = userDoc.data()?['role'];
+    final userProfile = userDoc.data();
+    final role = userProfile?['role'];
+
+    if (role == 'student') {
+      final savedName = StudentProfileService.displayName(
+        user,
+        profile: userProfile,
+      );
+      if (savedName != null && user.displayName?.trim() != savedName) {
+        try {
+          await user.updateDisplayName(savedName);
+          await user.reload();
+        } on FirebaseAuthException catch (error) {
+          debugPrint(
+            'Unable to synchronize the student display name: ${error.code}',
+          );
+        }
+      }
+    }
+
+    if (!mounted) return;
 
     setState(() {
       _isLoading = false;
@@ -88,12 +108,13 @@ void _signIn() async {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-        //  builder: (context) => const IntroSplashScreen(),
-          builder: (context) => const StudentDashboard(),
+          builder: (context) => const Navigation(),
         ),
       );
     } else {
       await FirebaseAuth.instance.signOut();
+
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

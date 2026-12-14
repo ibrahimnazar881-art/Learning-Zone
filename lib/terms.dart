@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'profile_page.dart';
-import 'navigation.dart';
 
 class TermsConditionsPage extends StatelessWidget {
   const TermsConditionsPage({super.key});
@@ -16,10 +14,7 @@ class TermsConditionsPage extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.arrow_back, color: Colors.white),
               onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (context) => Navigation()),
-                );
+                Navigator.pop(context);
               },
             ),
             const CircleAvatar(
@@ -40,10 +35,7 @@ class TermsConditionsPage extends StatelessWidget {
         actions: [
           InkWell(
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => Profile()),
-              );
+              Navigator.pop(context);
             },
             child: const Padding(
               padding: EdgeInsets.only(right: 8.0),
